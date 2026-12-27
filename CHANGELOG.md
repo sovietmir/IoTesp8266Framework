@@ -1,4 +1,18 @@
+
 # Change Log
+## [1.4.0] - 2026-09-09
+Refactored the abstract `Logger` class:
+- Removed the `logWithLevel` methods, which were used by `logError` and `logSystem` 
+  to call `logToFS`. Moved this functionality directly into the methods that needed it. 
+  This eliminates the term "level", which could otherwise cause confusion with 
+  the new approach introduced.
+- Added the concept of log verbosity levels.
+
+## [1.3.2] - 2026-09-05
+In the `Sensor` class declaration, make `registerEndpoints` a virtual method so 
+that it can be overridden.
+
+
 ## [1.3.1] - 2026-05-24
 Added periodic rotation checks in `logError` and `logSystem`. For this purpose, 
 a new method, `rotationCheckIntervalSec`, was introduced to set and get the 

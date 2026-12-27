@@ -5,6 +5,12 @@
 #include <LittleFS.h>
 #include <time.h>  // for time() ctime()
 
+enum class VerbosityLevel {
+    None = 0,   // No logs
+    Info = 1,   // Only info and above
+    Verbose = 2,// Info + verbose
+    Debug = 3   // Everything (info + verbose + debug)
+};
 
 class Logger {
 public:
@@ -27,6 +33,61 @@ public:
         snprintf(buffer, sizeof(buffer), format, args...);
         log(buffer);
     }
+
+    
+
+
+    void logLevel(VerbosityLevel level, const String& message) {
+        // Only print if current _level >= message level
+        if (_level >= level) {
+          String prefix = "[NONE] ";
+          switch(level) {
+            case VerbosityLevel::Info:
+              prefix = "[INFO] ";
+              break;
+            case VerbosityLevel::Verbose:
+              prefix = "[VERBOSE] ";
+              break;
+            case VerbosityLevel::Debug:  
+              prefix = "[DEBUG] ";
+              break;
+            default:
+              break;
+         }
+         log(prefix+message);
+      }
+    }
+    
+    void logInfo(const String& message) {
+      logLevel(VerbosityLevel::Info, message);
+    }
+    template <typename... Args>
+    void logInfof(const char* format, Args... args) {
+      char buffer[128]; // Adjust size as needed
+      snprintf(buffer, sizeof(buffer), format, args...);
+      logInfo(String(buffer));
+    }
+    void logVerbose(const String& message) {
+      logLevel(VerbosityLevel::Verbose, message);
+    }
+    template <typename... Args>
+    void logVerbosef(const char* format, Args... args) {
+      char buffer[128]; // Adjust size as needed
+      snprintf(buffer, sizeof(buffer), format, args...);
+      logVerbose(String(buffer));
+    }
+    void logDebug(const String& message) {
+      logLevel(VerbosityLevel::Debug, message);
+    }
+    template <typename... Args>
+    void logDebugf(const char* format, Args... args) {
+      char buffer[128]; // Adjust size as needed
+      snprintf(buffer, sizeof(buffer), format, args...);
+      logDebug(String(buffer));
+    }
+
+
+
 
     static String timeToString() {
         struct tm timeinfo;
@@ -179,31 +240,6 @@ public:
     }
 
 
-    /**
-     * Logs a formatted message to both console or telent and persistent storage
-     * 
-     * The message is written to:
-     *   - Console or/and telent serial(via log())
-     *   - File: /logs/{level}.log (via logToFS())
-     * 
-     * @param level  Log severity/type - used as the log filename prefix
-     * @param format printf-style format string (supports %s, %d, %f, etc.)
-     * @param args   Variable arguments matching the format specifiers
-     * 
-     * @example logWithLevel("error", "Sensor %d failed with code %d", sensorId, errorCode);
-     *          // Writes to console and /logs/error.log
-     */
-    template <typename... Args>
-    void logWithLevel(const char* level, const char* format, Args... args) {
-      char buffer[128];
-      snprintf(buffer, sizeof(buffer), format, args...);
-      logToFS(String(buffer), String(level));  
-    }
-    // Overload for simple String messages (preserves original interface)
-    void logWithLevel(const char* level, String message) {
-      logToFS(message, String(level));
-    }
-
    // This is variadic template. Usage example: logger.logError("Reset reason: %s", ESP.getResetReason().c_str());
     template <typename... Args>
     void logError(const char* format, Args... args) { 
@@ -212,7 +248,9 @@ public:
         _lastErrorLogRotationCheckMs = now;
         checkAndRotate();
       }
-      logWithLevel("error", format, args...); 
+      char buffer[128];
+      snprintf(buffer, sizeof(buffer), format, args...);
+      logToFS(String(buffer), "error"); 
     }
     void logError(String message) {
       logError(message.c_str());
@@ -227,7 +265,9 @@ public:
           checkAndRotate();
         }
 
-        logWithLevel("system", format, args...); 
+        char buffer[128];
+        snprintf(buffer, sizeof(buffer), format, args...);
+        logToFS(String(buffer), "system"); 
       }
       else {
         logf(format, args...);
@@ -338,6 +378,32 @@ public:
     uint32_t rotationCheckIntervalSec() const {
       return _rotationCheckIntervalSec;
     }
+
+
+    void setVerbosity(VerbosityLevel level) {
+        _level = level;
+    }
+    VerbosityLevel getVerbosity() const {
+        return _level;
+    }
+
+    // Log verbosity Level to string conversion
+    String levelToString(VerbosityLevel level) {
+      switch(level) {
+        case VerbosityLevel::Info:    return "info";
+        case VerbosityLevel::Verbose: return "verbose";
+        case VerbosityLevel::Debug:   return "debug";
+        default: return "none";
+      }
+    }
+    // String to log level conversion
+    VerbosityLevel stringToLevel(const String& levelName) {
+      if (levelName == "none"    || levelName == "0") return VerbosityLevel::None;
+      if (levelName == "info"    || levelName == "1") return VerbosityLevel::Info;
+      if (levelName == "verbose" || levelName == "2") return VerbosityLevel::Verbose;
+      if (levelName == "debug"   || levelName == "3") return VerbosityLevel::Debug;
+      return VerbosityLevel::None;  // Default
+    }
 private:
   bool _do_log_system_to_FS  = false; //< The current state of system informational logging to file system 
   size_t _max_archives       = 3;     //< The maximum number of log archives to keep in the filesystem when rotating the log files
@@ -347,6 +413,7 @@ private:
   uint32_t _lastErrorLogRotationCheckMs  = 0;
   uint32_t _lastSystemLogRotationCheckMs  = 0;
 
+  VerbosityLevel _level;
 };
 
 #endif
